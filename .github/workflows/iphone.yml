@@ -27,7 +27,9 @@ jobs:
           node tests/ios/run.mjs ios/build/Build/Products/Debug-iphonesimulator/Akasha.app $ID shots
         env: { LOCK: '1' }
       - if: failure()
-        run: sleep 8; node tests/ios/crash.mjs
+        run: |
+          sleep 8; node tests/ios/crash.mjs
+          xcrun simctl spawn booted log show --last 12m --style compact --predicate 'eventMessage CONTAINS "imsky1812.akasha" AND (process == "SpringBoard" OR process == "runningboardd" OR process == "Akasha")' | grep -iE "exit|crash|terminat|denied|error|fail|launch" | tail -40 | cut -c1-400
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'pictures-${{ matrix.pick }}', path: shots }

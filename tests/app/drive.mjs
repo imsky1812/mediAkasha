@@ -12,5 +12,6 @@ export async function open({ w = 390, h = 844, port = 9333, url = 'http://127.0.
   await send('Page.navigate', { url }); await new Promise((r) => setTimeout(r, 1500));
   const ev = async (x) => { const r = await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description); return r.result.result.value; };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 150 && !(await ev(`!!document.querySelector('#app button')`)); i++) await sleep(100);       // on a busy computer the first screen takes longer
   return { ev, sleep, errors, send, tap: (a, v) => ev(`(()=>{const b=[...document.querySelectorAll('[data-a="${a}"]')].find(b=>${v === undefined ? 'true' : `b.dataset.v===${JSON.stringify(String(v))}`});if(!b)throw new Error('no ${a} ${v}');b.click()})()`), shot: async (f) => (await send('Page.bringToFront'), fs).writeFileSync(f, Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).result.data, 'base64')), close: () => { ws.close(); p.kill(); } };
 }

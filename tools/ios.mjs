@@ -1,6 +1,6 @@
 // Puts the web app into ios/www for Xcode. Usage: npm run ios
 // The recordings are Opus in an Ogg box, which older iPhones cannot open. The same sound goes into Apple's own box (CAF), bit for bit.
-import fs from 'node:fs'; import path from 'node:path';
+import { execFileSync } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path';
 const out = 'ios/www';
 
 export function caf(ogg) {
@@ -24,6 +24,7 @@ export function caf(ogg) {
 }
 
 if (process.argv[1] && path.basename(process.argv[1]) === 'ios.mjs') {
+  for (const f of fs.readdirSync('www/js').filter((x) => x.endsWith('.js'))) execFileSync(process.execPath, ['--check', `www/js/${f}`], { stdio: 'inherit' });     // one slip here and the app shows nothing
   fs.rmSync(out, { recursive: true, force: true }); let n = 0;
   for (const f of fs.readdirSync('www', { recursive: true, withFileTypes: true })) {
     if (!f.isFile()) continue; const from = path.join(f.parentPath, f.name), to = path.join(out, path.relative('www', from)); fs.mkdirSync(path.dirname(to), { recursive: true });

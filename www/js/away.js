@@ -41,7 +41,7 @@ export class Away {
       await bed(SHORT);                                                     // a short one first, in case the phone is locked at once
       for (const k of clips) if (!this.sent.has(k)) { await this.send(k, await clip(k)); this.sent.add(k); }
       await bed(LONG);
-    }).catch((e) => { window.awayProblem = String(e); });          // the phone goes on without it }, 1200);
+    }).catch((e) => { window.awayProblem = String(e); }); }, 1200);          // if this fails, the phone goes on without music
   }
   async send(key, [l, r], stop = () => false) {
     for (let i = 0, step = RATE * 4; i < l.length; i += step) {

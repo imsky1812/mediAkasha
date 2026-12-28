@@ -166,3 +166,8 @@ test('every picture is there, small enough, described and credited', async () =>
   for (const id of Object.keys(p.SIT_PICS)) assert.ok(PRACTICES.some((x) => x.id === id), id);
   for (const m of MUDRAS.filter((x) => x.pic && !x.pic.startsWith('lap'))) assert.ok(p.PICS[m.pic].hand, m.id);
 });
+
+test('every script of the app can be read', async () => {
+  const { spawnSync } = await import('node:child_process'), { readdirSync } = await import('node:fs');
+  for (const f of readdirSync('www/js').filter((x) => x.endsWith('.js'))) assert.equal(spawnSync(process.execPath, ['--check', `www/js/${f}`]).status, 0, f);
+});

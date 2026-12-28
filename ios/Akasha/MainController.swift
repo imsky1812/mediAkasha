@@ -6,15 +6,19 @@ import WebKit
 /// A window around the web app in www, plus what a page cannot do: keep playing, speak, remind, dim the screen, and keep a safe copy.
 /// The page calls the same functions here as in the Android app, so it does not need to know which phone it is on.
 final class MainController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler, UIDocumentPickerDelegate, UIGestureRecognizerDelegate {
-  private static let calls = ["speak", "language", "ready", "problem", "hush", "rest", "remind", "dim", "backup", "restore", "practised", "hold", "keep"]
+  private static let calls = ["speak", "language", "ready", "problem", "hush", "rest", "remind", "dim", "backup", "restore", "practised", "hold", "keep", "plan", "now", "piece"]
   private var web: WKWebView?
   private var report: UITextView?
   private var trouble = "", ready = false, restarts = 0
   private var late: DispatchWorkItem?
   private var lit: CGFloat?                    // the person's own brightness, while the screen is dimmed
   private var dimmed = false, restoring = false
+  private(set) lazy var away = Away { [weak self] on in self?.sound.playing(on) }
   private lazy var voice = Voice { [weak self] on in self?.js("window.onSpeech&&onSpeech(\(on))") }
-  private lazy var sound = Sound(lost: { [weak self] in self?.js("window.onAudioLost&&onAudioLost()") }, told: { [weak self] in self?.js("window.onMedia&&onMedia('\($0)')") })
+  private lazy var sound = Sound(lost: { [weak self] in if self?.away.active == true { self?.away.pause() } else { self?.js("window.onAudioLost&&onAudioLost()") } }, told: { [weak self] what in
+    guard let self else { return }; if !self.away.active { return self.js("window.onMedia&&onMedia('\(what)')") }
+    switch what { case "play": self.away.resume(); case "pause": self.away.pause(); default: self.away.stop() }
+  })
 
   override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
   override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -24,7 +28,7 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
     let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(back)); edge.edges = .left; edge.delegate = self; view.addGestureRecognizer(edge)
     NotificationCenter.default.addObserver(self, selector: #selector(textSize), name: UIContentSizeCategory.didChangeNotification, object: nil)
     #if DEBUG
-    Driver.start { [weak self] in self?.web }
+    Driver.away = away; Driver.start { [weak self] in self?.web }
     #endif
   }
 
@@ -32,7 +36,7 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
     let c = WKWebViewConfiguration(); c.setURLSchemeHandler(Files(missing: { [weak self] in self?.note("Missing from the app: \($0)") }), forURLScheme: Files.scheme)
     c.mediaTypesRequiringUserActionForPlayback = []; c.allowsInlineMediaPlayback = true
     c.userContentController.add(Weak(self), name: "app")
-    c.userContentController.addUserScript(WKUserScript(source: bridge(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    c.userContentController.addUserScript(WKUserScript(source: bridge(), injectionTime: .atDocumentStart, forMainFrameOnly: true)); Away.kept = nil
     #if DEBUG
     if let s = Driver.before { c.userContentController.addUserScript(WKUserScript(source: s, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
     #endif
@@ -54,6 +58,8 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
       var set = Storage.prototype.setItem, drop = Storage.prototype.removeItem;
       Storage.prototype.setItem = function (k, v) { set.call(this, k, v); if (k === 'akasha') keep(String(v)); };
       Storage.prototype.removeItem = function (k) { drop.call(this, k); if (k === 'akasha') keep(''); };
+      var away = \(quote(Away.kept ?? [:]));                  // a session that went on with the phone locked, before iOS closed the app
+      try { if (away.min) { var s = JSON.parse(localStorage.getItem('akasha')); if (s.live) { s.live.min = away.min; s.live.at = away.at; localStorage.setItem('akasha', JSON.stringify(s)); } } } catch (e) {}
       try { navigator.audioSession.type = 'playback'; } catch (e) {}
     })();
     """
@@ -76,11 +82,16 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
     case "remind": Reminder.set(a.count > 1 ? a[1] as? Int ?? -1 : -1) { [weak self] in self?.js("window.onReminder&&onReminder(false)") }
     case "practised": Reminder.practised()
     case "keep": Copy.write(text)
+    case "plan": away.follow(text, at: number(a, 2))
+    case "now": away.now(number(a, 1))
+    case "piece": if a.count > 4 { away.piece(text, a[2] as? String ?? "", first: a[3] as? Bool ?? false, last: a[4] as? Bool ?? false) }
     case "backup": backup(text)
     case "restore": restoring = true; pick(UIDocumentPickerViewController(forOpeningContentTypes: [.json, .text, .data]))
     default: break
     }
   }
+
+  private func number(_ a: [Any], _ i: Int) -> Double { a.count > i ? (a[i] as? NSNumber)?.doubleValue ?? 0 : 0 }
 
   // --- the screen --------------------------------------------------------------------------------------------
   /// Lying with closed eyes: the lamp of the screen goes almost out, but the page keeps running.
@@ -91,6 +102,14 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
   }
   /// iOS leaves the brightness as an app set it, so the person's own comes back whenever they leave.
   func inFront(_ yes: Bool) { light(yes) }
+
+  /// Out of sight, the phone's own player takes over from the page; back in sight, the page goes on from the same place.
+  func outOfSight() {
+    guard away.take() else { return }; js("window.onAway&&onAway()"); sound.playing(true)
+    var id = UIBackgroundTaskIdentifier.invalid; id = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(id) }      // time for the page to finish making the music
+    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { UIApplication.shared.endBackgroundTask(id) }
+  }
+  func backInSight() { if let x = away.give() { js("window.onBack&&onBack(\(quote(x)))") } }
 
   /// Follows the text size chosen in the phone's settings, as far as the screens have room.
   @objc private func textSize() { let p = Int(min(150, max(100, UIFontMetrics(forTextStyle: .body).scaledValue(for: 100)))); js("document.documentElement.style.webkitTextSizeAdjust='\(p)%'") }

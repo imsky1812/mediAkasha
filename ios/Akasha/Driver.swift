@@ -7,6 +7,7 @@ import WebKit
 enum Driver {
   static let dir = ProcessInfo.processInfo.environment["AKASHA_DRIVE"].map { URL(fileURLWithPath: $0) }
   static var before: String? { dir.flatMap { try? String(contentsOf: $0.appendingPathComponent("before.js"), encoding: .utf8) } }
+  static weak var away: Away?
   private static var n = 0, timer: Timer?
   static func start(_ web: @escaping () -> WKWebView?) {
     guard let dir else { return }
@@ -17,6 +18,10 @@ enum Driver {
         switch code.dropFirst(7) {
         case "state": UNUserNotificationCenter.current().getPendingNotificationRequests { r in DispatchQueue.main.async { answer(["value": ["reminders": r.count, "awake": UIApplication.shared.isIdleTimerDisabled, "app": UIApplication.shared.applicationState.rawValue, "copy": Copy.read().count]]) } }
         case "times": let now = Date(); answer(["value": [Reminder.times(minute: 1439, done: nil, now: now).count, Reminder.times(minute: 1439, done: now, now: now).count, Reminder.times(minute: 0, done: nil, now: now).count, Reminder.times(minute: -1, done: nil, now: now).count]])
+        case "away": answer(["value": away?.report() ?? [:]])
+        case "listen": away?.listen(); answer(["value": true])
+        case "pause": away?.pause(); answer(["value": true])
+        case "resume": away?.resume(); answer(["value": true])
         default: answer(["error": "unknown"])
         }
         return

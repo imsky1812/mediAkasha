@@ -172,8 +172,9 @@ export class Music {
 }
 
 // --- the one live player the app uses --------------------------------------------------------------
-let ctx, music, timer, rest, talking; const store = {}, lines = new Map(), words = new Map(); let ahead = [];
-const open = () => { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback', sampleRate: RATE }); return ctx; };
+export const store = {};
+let ctx, music, timer, rest, talking; const lines = new Map(), words = new Map(); let ahead = [];
+const open = () => { if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback', sampleRate: RATE }); ctx.onstatechange = () => { if (ctx.state === 'interrupted') setTimeout(() => { if (ctx.state === 'interrupted' && !document.hidden) window.onAudioLost?.(); }, 600); }; } return ctx; };     // iPhone: a call or another player took the sound
 // A recorded line, decoded ahead of time. Resolves to null when there is no recording.
 const line = (id) => { if (!lines.has(id)) { if (lines.size > 6) lines.delete(lines.keys().next().value); lines.set(id, fetch(`voice/${id}.ogg`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => b && new Promise((ok, no) => open().decodeAudioData(b, ok, no))).catch(() => null)); } return lines.get(id); };
 export const player = {
@@ -207,5 +208,9 @@ export const player = {
   },
   hush(secs = 0.3) { if (!talking) return; const { s, g } = talking, t = ctx.currentTime; talking = null; g.gain.setValueAtTime(1, t); g.gain.linearRampToValueAtTime(0, t + secs); s.stop(t + secs + 0.02); music.speaking(false); },
   stop(fade = 3) { if (!timer) return; clearInterval(timer); timer = null; music.mix({}, fade); rest = setTimeout(() => ctx.suspend(), fade * 2000 + 4000); },
+  cut() { clearInterval(timer); timer = null; ctx?.suspend(); },           // it ended while out of sight: no fade is needed
   pause() { ctx?.suspend(); }, resume() { ctx?.resume(); },
+  // While the phone's own player has taken over, this one is silent and its clock stands still.
+  hide() { if (!music) return; music.master.gain.setTargetAtTime(0, ctx.currentTime, 0.06); setTimeout(() => { if (this.hidden) ctx.suspend(); }, 250); this.hidden = true; this.hush(0.1); this.still(); },
+  show() { this.hidden = false; if (music) { music.master.gain.cancelScheduledValues(ctx.currentTime); music.master.gain.setTargetAtTime(0.9, ctx.currentTime, 0.15); } },
 };

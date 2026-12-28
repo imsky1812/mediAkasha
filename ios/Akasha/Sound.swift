@@ -5,7 +5,7 @@ import UIKit
 /// Lets the sound go on with the phone locked or on silent, and puts Pause and Play on the lock screen.
 final class Sound {
   private let lost: () -> Void, told: (String) -> Void
-  private var on = false
+  private var on = false, title = ""
   init(lost: @escaping () -> Void, told: @escaping (String) -> Void) {
     self.lost = lost; self.told = told; let n = NotificationCenter.default
     n.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] m in if self?.on == true, m.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue { lost() } }
@@ -15,12 +15,14 @@ final class Sound {
     for cmd in [c.nextTrackCommand, c.previousTrackCommand, c.skipForwardCommand, c.skipBackwardCommand, c.changePlaybackPositionCommand] { cmd.isEnabled = false }
   }
   func hold(_ yes: Bool, _ title: String) {
-    let s = AVAudioSession.sharedInstance()
-    if yes { try? s.setCategory(.playback, mode: .default); try? s.setActive(true); on = true; show(title, playing: true) }
-    else if on { on = false; MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; try? s.setActive(false, options: .notifyOthersOnDeactivation) }
+    if yes { self.title = title; on = true; show(title, playing: true) }          // in front, the page's own sound looks after the phone's audio
+    else if on || !self.title.isEmpty { on = false; self.title = ""; MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
   }
   /// Paused: the buttons stay, but the phone may sleep.
   func rest(_ title: String) { on = false; show(title, playing: false) }
+
+  /// The phone's own player started, paused or stopped.
+  func playing(_ yes: Bool) { if !title.isEmpty { on = yes; show(title, playing: yes) } }
 
   private func show(_ title: String, playing: Bool) {
     var i: [String: Any] = [MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: Reminder.say("Akasha", "आकाश"), MPNowPlayingInfoPropertyIsLiveStream: true, MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0]

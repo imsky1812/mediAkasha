@@ -4,6 +4,7 @@ import { GIST, NEEDS, START, TOUR } from './guide.js';
 import { plan, voiceId, breathCues } from './session.js';
 import { pack, unpack } from './backup.js';
 import { player } from './sound.js';
+import { Away, timetable } from './away.js';
 import { Stage, still, dark, night as unlit, sessionScene, LEVEL_CROP, SEATS, SIT } from './light.js';
 import { S, save, erase, replace } from './store.js';
 import { tr, dot, both, said, local, setLang, isHindi } from './lang.js';
@@ -219,8 +220,33 @@ const syncReminder = () => native?.remind?.(S.health.crisis || S.remind == null 
 window.onReminder = (ok) => { if (ok) return; S.remind = null; T.justSet = false; T.denied = true; save(); if (here() === 'reminder' || here() === 'done') { if (here() === 'done') T.done.note = $('#note')?.value; render(false); } };
 window.onAudioLost = () => { if (sit && !sit.paused) pause(); else if (T.playing) { music(false); if (here() === 'sound') render(false); } };
 
+// --- the phone's own player, for when the page is out of sight (iPhone) --------------------------------------------
+const away = native?.plan ? new Away(native) : null;
+function follow() {
+  if (!away) return; const music = { raga: ragaNow(), levels: mixNow() };
+  if (sit && !sit.paused) away.follow(sit.table || (sit.table = timetable({ pl: sit.pl, b: sit.b, quiet: sit.p.quiet, voice: S.voice, idOf: voiceId })), sit.time(), music);
+  else if (T.playing) { const left = T.until ? Math.max(0, (T.until - Date.now()) / 1000) : null; away.follow({ events: [], level: left == null ? [] : [[left, 0, 12]], total: null, stop: left == null ? null : left + 13 }, 0, music); }
+  else away.follow(null);
+}
+window.onAway = () => { T.away = true; player.hide(); };
+// Back in sight: go on from where the phone's player is now.
+window.onBack = (x) => {
+  if (!T.away) return; T.away = false; player.show(); shade(false);
+  if (sit) {
+    const { p, pl } = sit, t = Math.min(x.t, pl.total + 6); sit.t0 = player.time() - t; sit.i = pl.cues.filter((c) => c.t <= t).length; sit.bi = sit.b.findIndex((c) => c.t > t); sit.rung = t >= pl.total; sit.back = pl.cues.some((c) => c.part === 'return' && c.t <= t); sit.until = t; sit.lit = performance.now();
+    if (p.quiet) { sit.quieted = t > pl.midFrom; player.mix(sit.quieted && !sit.back ? {} : mixNow(), 1); }
+    if (x.over) { player.cut(); end(t >= pl.total); if (T.done.entry) { T.done.entry.at = x.at; save(); } native.hold(false, '', false); follow(); return; }
+    if (x.paused) return pause();
+  } else if (T.playing) {
+    if (x.over || x.paused) { player.cut(); music(false); if (here() === 'sound') render(false); return; }
+    if (T.until) timer();
+  } else return;
+  player.resume(); follow();
+};
+
 const mixNow = () => S.sound, ragaNow = () => (S.raga === 'auto' ? ragaAt(new Date().getHours()).id : S.raga);
-function music(on) { T.playing = on; clearTimeout(timerId); if (on) { player.start(ragaNow(), mixNow()); native?.hold(true, tr('Music'), false); if (T.timer) timerId = setTimeout(() => { player.stop(12); T.playing = false; setTimeout(() => { if (!T.playing && !sit) native?.hold(false, '', false); }, 13000); if (here() === 'sound') render(false); }, T.timer * 6e4); } else { player.stop(); native?.hold(false, '', false); } }
+function music(on) { T.playing = on; clearTimeout(timerId); if (on) { player.start(ragaNow(), mixNow()); native?.hold(true, tr('Music'), false); T.until = T.timer ? Date.now() + T.timer * 6e4 : 0; if (T.timer) timer(); } else { player.stop(); native?.hold(false, '', false); } follow(); }
+function timer() { clearTimeout(timerId); timerId = setTimeout(() => { player.stop(12); T.playing = false; setTimeout(() => { if (!T.playing && !sit) { native?.hold(false, '', false); follow(); } }, 13000); if (here() === 'sound') render(false); }, T.until - Date.now()); }
 
 const ACT = {
   go, back, tab: (to) => { if (S.seen && !S.toured) { S.toured = true; save(); } reset(to); },
@@ -253,7 +279,7 @@ const ACT = {
   stop: () => stop(), pause: () => pause(),
 };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACT[b.dataset.a](b.dataset.v); });
-document.addEventListener('input', (e) => { if (e.target.id === 'note' && T.done) { const n = e.target.value.trim(); if (n || T.done.entry) { keep().note = n || undefined; clearTimeout(noteId); noteId = setTimeout(save, 400); } return; } const k = e.target.dataset?.s; if (!k) return; S.sound = { ...S.sound, [k]: e.target.value / 100 }; e.target.style.setProperty('--v', `${e.target.value}%`); save(); if (T.playing) player.mix(mixNow(), 0.6); });
+document.addEventListener('input', (e) => { if (e.target.id === 'note' && T.done) { const n = e.target.value.trim(); if (n || T.done.entry) { keep().note = n || undefined; clearTimeout(noteId); noteId = setTimeout(save, 400); } return; } const k = e.target.dataset?.s; if (!k) return; S.sound = { ...S.sound, [k]: e.target.value / 100 }; e.target.style.setProperty('--v', `${e.target.value}%`); save(); if (T.playing) { player.mix(mixNow(), 0.6); follow(); } });
 document.addEventListener('change', (e) => { if (e.target.id === 'own' && e.target.value) { const [h, m] = e.target.value.split(':'); ACT.remind(+h * 60 + +m); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') back(); });
 
@@ -291,7 +317,7 @@ function begin(p, min, old, from = 0) {
   menu(null);
   swap(`<div class="sit"><div class="bar"><button data-a="stop">Stop</button><button data-a="pause" id="pz">Pause</button></div><p class="say" id="say" aria-live="${S.voice ? 'off' : 'polite'}"></p><p class="rest">Paused<small>Go on or stop, at the top.</small></p><p class="left" id="left"></p></div>`);
   stage.show(sessionScene(p, pl, glide(time)));
-  native?.hold(true, tr(p.name), true); sit.id = setInterval(tick, 200); tick();
+  native?.hold(true, tr(p.name), true); follow(); sit.id = setInterval(tick, 200); tick();
 }
 // The audio clock moves in small steps on many phones. The light needs an even one: run on screen time, lean towards the sound.
 function glide(time) {
@@ -299,7 +325,7 @@ function glide(time) {
   return () => { const now = performance.now(), dt = (now - last) / 1000, real = time(), off = real - t; last = now; if (sit?.paused || !sit || Math.abs(off) > 0.6) t = sit?.paused && Math.abs(off) < 0.6 ? t : real; else t += dt + (off - dt) * Math.min(1, dt * 3); return t; };
 }
 function tick() {
-  if (!sit || sit.paused) return;
+  if (!sit || sit.paused || T.away) return;
   const { p, pl } = sit, t = sit.time(), say = $('#say');
   if (sit.i < pl.cues.length && t >= pl.cues[sit.i].t) {
     while (sit.i + 1 < pl.cues.length && t >= pl.cues[sit.i + 1].t) sit.i++;   // after a long sleep, speak only the latest line
@@ -308,7 +334,7 @@ function tick() {
     if (S.voice) { voice.say(text); if (pl.cues[sit.i]) player.prepare(voiceId(pl.cues[sit.i].text)); }
   } else if (sit.until && t > sit.until) { say.style.opacity = 0; sit.until = 0; }
   while (sit.bi >= 0 && sit.bi < sit.b.length && sit.b[sit.bi].t < t + 4) { const c = sit.b[sit.bi++]; player.breathe(sit.t0 + c.t, c, S.voice && c.word && voiceId(c.word)); }
-  if (t - sit.noted > 15) { sit.noted = t; if (t >= 60) { S.live = { id: p.id, at: Date.now(), min: Math.floor(t / 60) }; save(); } }      // so a phone that dies mid-session loses nothing
+  if (t - sit.noted > 15) { sit.noted = t; native?.now?.(t); if (t >= 60) { S.live = { id: p.id, at: Date.now(), min: Math.floor(t / 60) }; save(); } }      // so a phone that dies mid-session loses nothing
   if (!shaded && S.dim && S.voice && !LOOK.includes(p.id) && !(p.breath && !S.pace) && performance.now() - sit.lit > sit.stay * 1000) shade(true);
   if (p.quiet && !sit.quieted && t > pl.midFrom) { sit.quieted = true; player.mix({}, 20); }
   const left = Math.max(0, Math.ceil((pl.total - t) / 60)); $('#left').textContent = t >= pl.total ? '' : tr(left === 1 ? 'Last minute' : `${left} minutes left`);
@@ -317,12 +343,13 @@ function tick() {
 }
 // Long lines and large text: the caption shrinks until it clears the time below it.
 function fitSay(el) { el.style.fontSize = el.style.top = ''; const end = $('#left').getBoundingClientRect().top - 10; if (el.getBoundingClientRect().bottom > end) el.style.top = '62%'; for (let k = 20; k > 9 && el.getBoundingClientRect().bottom > end; k--) el.style.fontSize = `${k}px`; }
-function pause() { shade(false); sit.paused = !sit.paused; $('#pz').textContent = tr(sit.paused ? 'Go on' : 'Pause'); $('.sit').classList.toggle('paused', sit.paused); if (sit.paused) { native?.hush?.(); player.pause(); if (native?.rest) native.rest(tr(sit.p.name)); else native?.hold(false, '', false); } else { player.resume(); native?.hold(true, tr(sit.p.name), true); } }
+function pause() { shade(false); sit.paused = !sit.paused; $('#pz').textContent = tr(sit.paused ? 'Go on' : 'Pause'); $('.sit').classList.toggle('paused', sit.paused); if (sit.paused) { native?.hush?.(); player.pause(); if (native?.rest) native.rest(tr(sit.p.name)); else native?.hold(false, '', false); } else { player.resume(); native?.hold(true, tr(sit.p.name), true); } follow(); }
 function stop() { end(false); }
 function end(whole) {
   const { p, pl, min, id } = sit, t = Math.min(sit.time(), pl.total), night = whole && pl.sleep; clearInterval(id); voice.hush(); player.still(); if (sit.paused) player.resume(); player.stop(night ? 45 : 5); sit = null;
   if (night) native?.hold(true, tr(p.name), false); else shade(false);      // asleep: the screen may go off, and the music takes its time
-  const mine = (T.fade = {}); setTimeout(() => { if (T.fade === mine && !sit && !T.playing) native?.hold(false, '', false); }, night ? 60000 : 6000);
+  if (night) away?.follow({ events: [], level: [[0, 0, 45]], total: null, stop: 46 }, 0, { raga: ragaNow(), levels: mixNow() }); else follow();
+  const mine = (T.fade = {}); setTimeout(() => { if (T.fade === mine && !sit && !T.playing) { native?.hold(false, '', false); follow(); } }, night ? 60000 : 6000);
   T.done = { id: p.id, min: whole ? min : Math.floor(t / 60), len: min, whole, night, t, pl }; S.live = null; if (T.done.min >= 1) { keep(); native?.practised?.(); } save();
   if (!whole && t < 20) { stack = stack.filter((x) => x !== 'done'); if (!stack.length) stack = ['home']; render(); } else { stack.push('done'); render(); }
 }

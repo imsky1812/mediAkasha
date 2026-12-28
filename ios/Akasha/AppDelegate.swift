@@ -16,4 +16,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   }
   func sceneDidBecomeActive(_ scene: UIScene) { main?.inFront(true); Reminder.schedule() }
   func sceneWillResignActive(_ scene: UIScene) { main?.inFront(false) }
+  func sceneDidEnterBackground(_ scene: UIScene) { main?.outOfSight() }
+  func sceneWillEnterForeground(_ scene: UIScene) { main?.backInSight() }
 }

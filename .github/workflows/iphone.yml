@@ -44,7 +44,8 @@ jobs:
           set -o pipefail
           xcodebuild -project ios/Akasha.xcodeproj -scheme Akasha -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO MARKETING_VERSION=$(node -p "require('./package.json').version") build | grep -E 'error|warning: [^D]|BUILD'
           APP=ios/build/Build/Products/Release-iphoneos/Akasha.app; [ "$(find $APP/www -name '*.caf' | wc -l)" -gt 1400 ]
-          ! strings $APP/Akasha | grep AKASHA_DRIVE
+          if strings $APP/Akasha | grep AKASHA_DRIVE; then echo 'test code in the real app'; exit 1; fi
+          if otool -L $APP/Akasha | grep libswiftWebKit; then echo 'needs a file that older iPhones do not have'; exit 1; fi
           mkdir Payload; cp -R $APP Payload/; zip -qr Akasha-unsigned.ipa Payload; ls -la Akasha-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with: { name: Akasha-unsigned, path: Akasha-unsigned.ipa }

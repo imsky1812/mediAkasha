@@ -30,7 +30,8 @@ enum Driver {
         return
       }
       guard let w = web() else { return answer(["error": "no page"]) }
-      w.callAsyncJavaScript(code, arguments: [:], in: nil, in: .page) { r in switch r { case .success(let v): answer(["value": v is NSNull ? NSNull() : v]); case .failure(let e): answer(["error": "\((e as NSError).userInfo)"]) } }
+      // The plain call, not Swift's own version of it: that one needs a file that older iPhones do not have, and the app would not open.
+      w.__callAsyncJavaScript(code, arguments: [:], inFrame: nil, in: .page) { v, e in if let e { answer(["error": "\((e as NSError).userInfo)"]) } else { answer(["value": v ?? NSNull()]) } }
     }
   }
 }

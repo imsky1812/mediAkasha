@@ -8,3 +8,4 @@ node_modules/
 *.jks
 *.keystore
 *.tmp.ogg
+assets/museum/more/

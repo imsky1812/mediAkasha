@@ -53,6 +53,9 @@ Set-up is three questions (what you want, health, experience), then one page tha
 ## Look
 - **Two real bronzes on black**, photographed by the Cleveland Museum of Art (CC0): a seated Jain
   Tirthankara (Rajasthan, 900s to 1000s) and Shiva Nataraja (Tamil Nadu, Chola, 1000s).
+- **Twenty-five more museum pictures** (`www/js/pics.js`), each tied to the page it is on: five mudras, the seven
+  chakras, the instruments and ragas, the old texts, and some sessions. Statues are cut onto black, paintings stay whole.
+  Captions say when a pairing is in the source text and when it is only a popular link. Tap a picture for its details.
 - **Light is the interface.** One soft lamp moves over the statue: it brightens with the breath, climbs
   the body in the scan, and rests on each chakra. Each level has its own view of a statue.
 - Text in conch white, one warm accent, one main button. **Type:** Tiro Devanagari Sanskrit and Mukta.

@@ -20,6 +20,8 @@ scripts yet. It is not medical care, and it promises no powers and no cures.
 
 ## What it is made from
 
-The two bronzes are photographs by the Cleveland Museum of Art (CC0): objects 1930.331 and 2001.88. The voice is
+The two bronzes are photographs by the Cleveland Museum of Art (CC0): objects 1930.331 and 2001.88. The other 25 pictures are
+public domain, from the same museum and The Metropolitan Museum of Art; `www/js/pics.js` lists each one with its object
+number, and `tools/pictures.py` made the versions in the app from the originals. The voice is
 Kokoro (Apache 2.0), recorded ahead of time. The motion helpers come from vawe (Apache 2.0). The music is made on
 the phone while it plays. The research behind the app is in `docs/research/`.

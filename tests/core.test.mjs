@@ -143,3 +143,17 @@ test('gentle levels are open to try, strong ones are not, and care comes first',
   for (const k of ['dissociation', 'trauma']) assert.equal(max(at(0, { health: { [k]: true } })), 0);
   assert.equal(max(at(0, { checks: [{ sleep: 2, mood: 2, unreal: 2, coping: 2 }] })), 0);
 });
+
+test('every picture is there, small enough, described and credited', async () => {
+  const p = await import('../www/js/pics.js'), { existsSync, statSync, readdirSync } = await import('node:fs'), { MUDRAS } = await import('../www/js/data.js'), { NEEDS } = await import('../www/js/guide.js'), at = (n) => new URL(`../www/img/m/${n}.webp`, import.meta.url), extra = ['seated', 'lap', 'dancer'], used = new Set();
+  for (const [id, x] of Object.entries(p.PICS)) { for (const f of [id, `${id}-s`, ...(x.hand ? [`${id}-hand`] : [])]) { assert.ok(existsSync(at(f)), f); assert.ok(statSync(at(f)).size < 200e3, f); used.add(`${f}.webp`); } for (const k of ['name', 'what', 'at', 'no', 'alt', 'note']) assert.ok(x[k], `${id} ${k}`); }
+  for (const f of extra) used.add(`${f}-s.webp`);
+  assert.deepEqual(readdirSync(new URL('../www/img/m/', import.meta.url)).filter((f) => !used.has(f)), []);
+  const ok = (id, small) => assert.ok(p.PICS[id] || (small && extra.includes(id)), id);
+  for (const [id, line] of Object.values(p.CHAKRA_PICS)) { ok(id); assert.ok(line); }
+  for (const l of [p.SIT_PICS, p.TOPIC_PICS]) Object.values(l).forEach((id) => ok(id)); p.MUSIC_PICS.forEach((id) => ok(id));
+  for (const l of [p.NEED_PICS, p.LEARN_PICS]) Object.values(l).forEach((id) => ok(id, true));
+  for (const c of CHAKRAS) assert.ok(p.CHAKRA_PICS[c.id], c.id); for (const n of NEEDS) assert.ok(p.NEED_PICS[n.id], n.id);
+  for (const id of Object.keys(p.SIT_PICS)) assert.ok(PRACTICES.some((x) => x.id === id), id);
+  for (const m of MUDRAS.filter((x) => x.pic && !x.pic.startsWith('lap'))) assert.ok(p.PICS[m.pic].hand, m.id);
+});

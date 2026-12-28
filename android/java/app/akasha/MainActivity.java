@@ -16,7 +16,7 @@ import java.util.*;
 
 /** A window around the web app in assets/www, plus the four things a page cannot do: speak, keep playing, dial, go back. */
 public class MainActivity extends Activity {
-  private static final String VERSION = "1.4.0";
+  private static final String VERSION = "1.5.0";
   private static final String HOST = "appassets.androidplatform.net";
   private Web web;
   private TextToSpeech tts;

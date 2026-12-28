@@ -52,7 +52,11 @@ Set-up is three questions (what you want, health, experience), then one page tha
 3. Native Kotlin: best background audio, but every scene and vawe's code would need rewriting.
 
 ## Look
-- **Two real bronzes on black**, photographed by the Cleveland Museum of Art (CC0): a seated Jain
+- **A lotus of light behind the statue** (1.7.0). Five rings of petals open on the breath in and fold on the breath out,
+  on the same number that drives the light and the words. `www/js/aura.js` draws it with WebGL. It is a trace behind pages
+  to read, nearly dark for sleep, off for the gazing point, still when the phone asks for less movement, and absent on a
+  phone that cannot draw it.
+- **Two real bronzes, cut out of their backdrops**, photographed by the Cleveland Museum of Art (CC0): a seated Jain
   Tirthankara (Rajasthan, 900s to 1000s) and Shiva Nataraja (Tamil Nadu, Chola, 1000s).
 - **Twenty-five more museum pictures** (`www/js/pics.js`), each tied to the page it is on: five mudras, the seven
   chakras, the instruments and ragas, the old texts, and some sessions. Statues are cut onto black, paintings stay whole.

@@ -128,7 +128,16 @@ test('a copy comes back whole, and a bad file cannot do harm', () => {
 test('no light or word ever switches in a single frame', async () => {
   const { sessionScene } = await import('../www/js/light.js');
   for (const p of PRACTICES) { for (const sleep of [false, true]) { const pl = plan(p, p.mins[0], { sleep }); let t = 0, was; const s = sessionScene(p, pl, () => t);
-    for (; t < pl.total; t += 1 / 30) { const now = s.at(); if (was) for (const [k, most] of [['lx', 0.03], ['ly', 0.03], ['r', 0.06], ['power', 0.12]]) assert.ok(Math.abs(now[k] - was[k]) < most, `${p.id} at ${t.toFixed(1)} s: ${k} jumps ${was[k].toFixed(3)} to ${now[k].toFixed(3)}`); was = now; } } }
+    for (; t < pl.total; t += 1 / 30) { const now = s.at(); if (was) for (const [k, most] of [['lx', 0.03], ['ly', 0.03], ['r', 0.06], ['power', 0.12], ['aura', 0.08], ['br', 0.12]]) assert.ok(Math.abs(now[k] - was[k]) < most, `${p.id} at ${t.toFixed(1)} s: ${k} jumps ${was[k].toFixed(3)} to ${now[k].toFixed(3)}`); was = now; } } }
+});
+
+test('the lotus stays dark for sleep and for gazing, and is there everywhere else', async () => {
+  const { sessionScene, still, dark, night, SIT } = await import('../www/js/light.js');
+  for (const p of PRACTICES) for (const sleep of [false, true]) { const pl = plan(p, p.mins[0], { sleep }), mode = SIT[p.id][1]; let t = 0, most = 0, late = 0; const s = sessionScene(p, pl, () => t);
+    for (; t < pl.total; t += 0.5) { const x = s.at(); assert.ok(x.aura >= 0 && x.aura <= 1 && x.br >= 0 && x.br <= 1, p.id); if (t < pl.returnAt) most = Math.max(most, x.aura); late = x.aura; }
+    if (mode === 'point') assert.equal(most, 0, p.id); else if (sleep || mode === 'night') assert.ok(most <= 0.05, `${p.id} ${most}`); else assert.ok(most > 0.5, `${p.id} ${most}`);
+    if (sleep) assert.ok(late <= 0.02, `${p.id} ends at ${late}`); }
+  assert.ok(dark.at().aura < 0.15 && night.at().aura < 0.02 && still('whole').at(0, 0).aura === 1);
 });
 
 test('every session is explained in plain words and can be found by need', async () => {

@@ -61,7 +61,7 @@ if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True)
     # the two large bronzes, for lists: the seated figure, his lap, the dancer
     for n,src,t in (('seated','jina',(.497,.42,.9)),('lap','jina',(.497,None,.62)),('dancer','nataraja',(.49,.5,1.0))):
-        f=cv2.imread(f'www/img/{src}.webp'); H,W=f.shape[:2]; small(n,f,(t[0],t[1] if t[1] is not None else .675*H/W,t[2]))
+        f=cv2.imread(f'www/img/{src}.webp',cv2.IMREAD_UNCHANGED); f=(f[...,:3]*(f[...,3:]/255.)).astype('uint8'); H,W=f.shape[:2]; small(n,f,(t[0],t[1] if t[1] is not None else .675*H/W,t[2]))
     with ProcessPoolExecutor(3) as p:
         want=lambda d:[n for n in d if n in sys.argv[1:] or not sys.argv[1:]]
         for r in [*p.map(statue,want(S)),*p.map(painting,want(PAINT))]: print(*r,flush=True)

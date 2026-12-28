@@ -1,4 +1,4 @@
-"""Cut the two museum bronzes out of their grey backdrops and set them on black. Run once: python tools/cutout.py"""
+"""Cut the two museum bronzes out of their grey backdrops and keep only the bronze, with everything around it clear. Run once: python tools/cutout.py"""
 import cv2, numpy as np, sys
 SRC = [('jina', 'assets/museum/2001.88_print.jpg'), ('nataraja', 'assets/museum/1930.331_print.jpg')]
 H = 2200
@@ -38,5 +38,9 @@ def cut(name, path):
 for name, path in SRC:
     im, a = cut(name, path); f = im.astype(np.float32) / 255 * a[..., None]
     lum = f.mean(-1, keepdims=True); f = np.clip(f * (.30 + 1.05 * lum**.45), 0, 1); f = f * np.array([.86, .97, 1.07], np.float32)   # deepen the shadows, warm the light
-    cv2.imwrite(f'www/img/{name}.webp', np.clip(f * 255, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 86])
+    sheet = lambda c, al: np.dstack([np.clip(c * 255, 0, 255), al * 255]).astype(np.uint8)
+    cv2.imwrite(f'www/img/{name}.webp', sheet(f, a), [cv2.IMWRITE_WEBP_QUALITY, 86])
+    # his outline, brighter, for the light that comes from behind
+    deep = cv2.distanceTransform((a > .5).astype(np.uint8), cv2.DIST_L2, 5); rim = np.exp(-deep / (38 if name == 'jina' else 16)) * a; o = sheet(f * 1.5, rim)
+    cv2.imwrite(f'www/img/{name}-rim.webp', cv2.resize(o, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 80])
     print(name, im.shape, 'coverage', round(float(a.mean()), 3))

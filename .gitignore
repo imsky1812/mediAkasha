@@ -9,3 +9,6 @@ node_modules/
 *.keystore
 *.tmp.ogg
 assets/museum/more/
+ios/www/
+ios/build/
+xcuserdata/

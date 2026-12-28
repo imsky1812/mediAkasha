@@ -1,0 +1,35 @@
+// Runs the real iPhone app on a simulated iPhone and checks it. Needs a Mac with Xcode. Usage: node tests/ios/run.mjs <Akasha.app> <device id> <folder for pictures>
+import { execFileSync } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const [,, app, device, shots] = process.argv, ID = 'io.github.imsky1812.akasha', now = Date.now(); let ok = 0, bad = 0, dir, n = 0; fs.mkdirSync(shots, { recursive: true });
+const sim = (...a) => execFileSync('xcrun', ['simctl', ...a], { encoding: 'utf8', timeout: 120000, env: { ...process.env, SIMCTL_CHILD_AKASHA_DRIVE: dir } }), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const is = (name, x, y) => { const good = JSON.stringify(x) === JSON.stringify(y); if (good) ok++; else bad++; console.log(good ? 'ok  ' : 'FAIL', name, good ? '' : `${JSON.stringify(x)} wanted ${JSON.stringify(y)}`); };
+const between = (name, x, lo, hi) => { const good = x >= lo && x <= hi; if (good) ok++; else bad++; console.log(good ? 'ok  ' : 'FAIL', `${name}: ${x} (${lo} to ${hi})`); };
+async function run(code, wait = 15000) { const id = n++, f = `${dir}/answer-${id}.json`; fs.writeFileSync(`${dir}/tmp`, code); fs.renameSync(`${dir}/tmp`, `${dir}/ask-${id}.js`); for (const t = Date.now(); Date.now() - t < wait; await sleep(40)) if (fs.existsSync(f)) { const a = JSON.parse(fs.readFileSync(f, 'utf8')); if (a.error) throw new Error(`${code.slice(0, 90)}: ${a.error}`); return a.value; } throw new Error(`no answer to: ${code.slice(0, 90)}`); }
+const ev = (x) => run(`return (${x})`), shot = (name) => sim('io', device, 'screenshot', `${shots}/${name}.png`);
+const press = (k, v = '') => run(`const b=document.createElement('button');b.dataset.a='${k}';b.dataset.v='${v}';document.body.append(b);b.click();b.remove()`);
+const BEFORE = `window.__bad=[];addEventListener('error',e=>__bad.push(String(e.message||(e.target&&e.target.src))),true);addEventListener('unhandledrejection',e=>__bad.push(String(e.reason)));
+{const A=window.AudioContext;window.AudioContext=function(o){const c=new A(o);window.__ctx=c;const an=c.createAnalyser();window.__an=an;return c};window.AudioContext.prototype=A.prototype;
+const D=BaseAudioContext.prototype.decodeAudioData;window.__dec=0;BaseAudioContext.prototype.decodeAudioData=function(b,y,n){return D.call(this,b,x=>{__dec++;window.__len=x.duration;y&&y(x)},e=>{__bad.push('decode '+e);n&&n(e)})};
+const C=AudioNode.prototype.connect;AudioNode.prototype.connect=function(d,...r){const z=C.call(this,d,...r);if(window.__an&&d===this.context.destination)C.call(this,window.__an);return z}}
+window.__loud=()=>{const b=new Float32Array(2048);__an.getFloatTimeDomainData(b);return Math.sqrt(b.reduce((a,x)=>a+x*x,0)/2048)};`;
+const start = async (state) => { try { sim('terminate', device, ID); } catch { /* not running */ } dir = fs.mkdtempSync(path.join(os.tmpdir(), 'akasha-')); n = 0; fs.writeFileSync(`${dir}/before.js`, BEFORE + (state ? `localStorage.setItem('akasha',${JSON.stringify(JSON.stringify(state))});` : '')); sim('launch', device, ID); for (let i = 0; ; i++) { try { if (await ev(`!!document.querySelector('#app button')`)) break; } catch (e) { if (i > 5) throw e; } await sleep(300); } await sleep(1500); };
+const known = { seen: true, lang: 'en', toured: true, prepared: true, told: { breath: true }, health: {}, level: 7, top: 7, dim: false, levelSince: now, started: now, journal: [], checks: [] };
+
+try { sim('uninstall', device, ID); } catch { /* not there */ } sim('install', device, app); sim('status_bar', device, 'override', '--time', '9:41', '--batteryLevel', '100', '--batteryState', 'charged');
+await start(); shot('1-welcome'); is('the app starts', await ev(`document.querySelector('#app h1').textContent`), 'Akasha'); console.log(await ev(`navigator.userAgent`), await ev('innerWidth+"x"+innerHeight+" @"+devicePixelRatio'));
+is('no page errors', await ev('__bad'), []); is('the lotus can be drawn', await ev(`!!document.querySelector('#aura')`), true); between('room for the camera and clock', await ev(`document.querySelector('#app')?parseFloat(getComputedStyle(document.querySelector('#app')).paddingTop):0`), 40, 70);
+await start(known); shot('2-home'); is('home in English', await ev(`document.querySelector('#nav button').textContent`), 'Today');
+{ const f = await run(`const g=[];let l=performance.now(),e=l+4000;return await new Promise(r=>{const k=()=>{const t=performance.now();g.push(t-l);l=t;t<e?requestAnimationFrame(k):r(g.length/4)};requestAnimationFrame(k)})`); console.log('     frames a second here:', f); }
+await press('tab', 'sessions'); await sleep(2500); shot('3-sessions'); await press('go', 'level:3'); await sleep(2500); shot('4-level');
+await press('tab', 'home'); await sleep(300); await press('sit', 'slow'); await sleep(6000); shot('5-session');
+is('a session runs', await ev(`!!document.querySelector('.sit')`), true); is('the sound clock runs', await ev('__ctx.state'), 'running'); between('recordings opened', await ev('__dec'), 2, 99); between('and the right length', await ev('__len'), 0.3, 30); between('sound is coming out', await ev(`await (async()=>{let m=0;for(let i=0;i<30;i++){m=Math.max(m,__loud());await new Promise(r=>setTimeout(r,60))}return m})()`), 0.002, 1);
+{ const s = await run('native:state'); is('the screen stays on', s.awake, true); between('a second copy is kept', s.copy, 100, 1e6); is('reminder days', await run('native:times'), [60, 59, 59, 0]); }
+const clock = async (name) => { const a = await ev('__ctx.currentTime'); await sleep(4000); const b = await ev('__ctx.currentTime'); console.log(`     ${name}: sound clock moved ${(b - a).toFixed(2)} s in 4 s, state ${await ev('__ctx.state')}, loudness ${await ev('__loud()')}`); return b - a; };
+between('in front', await clock('in front'), 3.5, 5);
+sim('launch', device, 'com.apple.Preferences'); await sleep(3000); let away = -1; try { console.log('     app state:', (await run('native:state')).app); away = await clock('in the background'); } catch (e) { console.log('     ', e.message); } between('sound goes on in the background', away, 3.5, 5);
+if (process.env.LOCK) { await sleep(20000); try { between('and after half a minute', await clock('still in the background'), 3.5, 5); } catch (e) { bad++; console.log('FAIL', e.message); } }
+sim('launch', device, ID); await sleep(2000); between('and in front again', await clock('in front again'), 3.5, 5); await run(`document.querySelector('.sit [data-a=stop]').click()`); await sleep(1500); shot('6-done');
+await press('lang', 'hi'); await press('tab', 'home'); await sleep(2500); shot('7-hindi'); await press('sit', 'nidra'); await sleep(5000); shot('8-sleep'); await run(`document.querySelector('.sit [data-a=stop]').click()`);
+is('no errors at the end', await ev('__bad'), []);
+await run(`localStorage.clear()`); await start(); is('the journal comes back if iOS clears the page storage', await ev(`JSON.parse(localStorage.akasha).lang`), 'hi');
+console.log(`${ok} ok, ${bad} failed`); process.exit(bad ? 1 : 0);

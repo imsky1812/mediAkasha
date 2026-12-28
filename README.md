@@ -1,12 +1,13 @@
 # Akasha
 
-A meditation app for Android, in English and Hindi. Works offline; the app has no internet permission.
+A meditation app for Android and iPhone, in English and Hindi. Works offline; the app has no internet permission.
 
 - `npm test` checks the levels, health rules, sessions and light.
 - `npm run test:app` walks through the whole app in a hidden Edge or Chrome.
 - `npm run build` makes `dist/akasha-<version>.apk` (needs the Android SDK and a JDK 17 or newer).
 - `.voice/env/Scripts/python tools/voice.py` records the spoken lines again after you change their words in `www/js/data.js` or `www/js/script.js`. Only new lines are recorded.
 - Hindi lives in `www/js/hi.js`: what is said, and what is on the screen. After changing a spoken line there, run `tools/voice_hi.py words` and then `tools/voice_hi.py sound` with `.voice/hindi/env/Scripts/python`.
+- The iPhone app is in `ios/` and is built on GitHub; `docs/iphone.md` says how it gets onto a phone.
 - `node tools/serve.mjs` opens the same app in a browser at http://127.0.0.1:5188.
 
 Raise `version` in `package.json` before building an update.

@@ -1,0 +1,32 @@
+# Sends the iPhone app to TestFlight. Started by hand: Actions, "iPhone to TestFlight", Run workflow. See docs/iphone.md for the four values it needs.
+name: iPhone to TestFlight
+on: workflow_dispatch
+permissions: { contents: read }
+concurrency: { group: iphone-release }
+jobs:
+  send:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+      ISSUER: ${{ secrets.APPLE_ISSUER_ID }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the four values
+        env: { KEY: '${{ secrets.APPLE_KEY }}' }
+        run: |
+          for v in KEY_ID ISSUER TEAM KEY; do [ -n "${!v}" ] || { echo "::error::The secret for $v is missing. See docs/iphone.md"; exit 1; }; done
+          umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8"
+      - run: node tools/ios.mjs
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/Akasha.xcodeproj -scheme Akasha -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Akasha.xcarchive" CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="$TEAM" MARKETING_VERSION=$(node -p "require('./package.json').version") CURRENT_PROJECT_VERSION=${{ github.run_number }} archive | grep -E 'error|BUILD|ARCHIVE'
+      - name: Sign and send
+        run: |
+          O="$RUNNER_TEMP/options.plist"; plutil -create xml1 "$O"
+          plutil -insert method -string app-store-connect "$O"; plutil -insert destination -string upload "$O"; plutil -insert signingStyle -string automatic "$O"; plutil -insert teamID -string "$TEAM" "$O"; plutil -insert manageAppVersionAndBuildNumber -bool NO "$O"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Akasha.xcarchive" -exportOptionsPlist "$O" -exportPath "$RUNNER_TEMP/out" -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"

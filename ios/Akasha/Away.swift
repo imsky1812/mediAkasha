@@ -39,7 +39,7 @@ final class Away {
   /// Where it has got to. The page goes on from here.
   func give() -> [String: Any]? {
     guard active else { return nil }; let r: [String: Any] = ["t": place, "paused": state == .paused, "over": state == .over, "at": Int((state == .over ? endedAt : Date()).timeIntervalSince1970 * 1000)]
-    timer?.invalidate(); engine.stop(); bedOn = false; Self.kept = nil; let t = place; state = .idle; base = t; since = clock; return r
+    quiet(); engine.stop(); Self.kept = nil; let t = place; state = .idle; base = t; since = clock; return r
   }
   func pause() { guard state == .playing else { return }; base = place; state = .paused; quiet() }
   func resume() { guard state == .paused else { return }; since = clock; if !play() { state = .paused } }

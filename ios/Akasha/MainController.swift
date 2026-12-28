@@ -69,6 +69,9 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
 
   func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
     guard m.frameInfo.isMainFrame, let a = m.body as? [Any], let name = a.first as? String else { return }
+    #if DEBUG
+    if ["ready", "problem"].contains(name) { Driver.note("\(a)") }
+    #endif
     let text = a.count > 1 ? a[1] as? String ?? "" : "", on = a.count > 1 ? a[1] as? Bool ?? false : false
     switch name {
     case "speak": voice.say(text)
@@ -125,10 +128,17 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
 
   // --- when something goes wrong: say why, instead of staying black ----------------------------------------------
   func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+    #if DEBUG
+    Driver.note("the page process stopped")
+    #endif
     sound.hold(false, ""); UIApplication.shared.isIdleTimerDisabled = false; dim(false); ready = false; restarts += 1
     if restarts <= 2 { build(); note("The page stopped and was restarted.") } else { note("The page keeps stopping.") }
   }
-  func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) { note(e.localizedDescription) }
+  func webView(_ w: WKWebView, didFailProvisionalNavigation n: WKNavigation!, withError e: Error) {
+    #if DEBUG
+    Driver.note("load failed: \(e)")
+    #endif
+    note(e.localizedDescription) }
   private func note(_ m: String) { if ready || trouble.count > 1500 { return }; trouble += m + "\n"; expect(2.5) }
   private func expect(_ secs: Double) { late?.cancel(); let w = DispatchWorkItem { [weak self] in self?.showReport() }; late = w; DispatchQueue.main.asyncAfter(deadline: .now() + secs, execute: w) }
   private func showReport() {

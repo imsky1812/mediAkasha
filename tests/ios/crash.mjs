@@ -1,0 +1,4 @@
+// Prints why the app crashed on the simulated iPhone, from the Mac's own crash reports.
+import fs from 'node:fs'; import os from 'node:os';
+const dir = `${os.homedir()}/Library/Logs/DiagnosticReports`, all = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^(Akasha|com\.apple\.WebKit).*\.ips$/.test(f)) : []; console.log(`${all.length} crash reports`);
+for (const f of all.slice(0, 3)) { const t = fs.readFileSync(`${dir}/${f}`, 'utf8'), j = JSON.parse(t.slice(t.indexOf('\n'))), th = j.threads[j.faultingThread]; console.log(`     ${f}`, JSON.stringify({ why: j.exception, end: j.termination, said: j.asi, thrown: j.exceptionReason })); for (const x of [...(j.lastExceptionBacktrace || []).slice(0, 14), ...th.frames.slice(0, 22)]) console.log('       ', j.usedImages[x.imageIndex]?.name, x.symbol || x.imageOffset, x.sourceFile ? `${x.sourceFile}:${x.sourceLine}` : ''); }

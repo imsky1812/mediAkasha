@@ -13,9 +13,9 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
   private var late: DispatchWorkItem?
   private var lit: CGFloat?                    // the person's own brightness, while the screen is dimmed
   private var dimmed = false, restoring = false
-  private(set) lazy var away = Away { [weak self] on in self?.sound.playing(on) }
-  private lazy var voice = Voice { [weak self] on in self?.js("window.onSpeech&&onSpeech(\(on))") }
-  private lazy var sound = Sound(lost: { [weak self] in if self?.away.active == true { self?.away.pause() } else { self?.js("window.onAudioLost&&onAudioLost()") } }, told: { [weak self] what in
+  private(set) lazy var away: Away = Away { [weak self] on in self?.sound.playing(on) }
+  private lazy var voice: Voice = Voice { [weak self] on in self?.js("window.onSpeech&&onSpeech(\(on))") }
+  private lazy var sound: Sound = Sound(lost: { [weak self] in if self?.away.active == true { self?.away.pause() } else { self?.js("window.onAudioLost&&onAudioLost()") } }, told: { [weak self] what in
     guard let self else { return }; if !self.away.active { return self.js("window.onMedia&&onMedia('\(what)')") }
     switch what { case "play": self.away.resume(); case "pause": self.away.pause(); default: self.away.stop() }
   })

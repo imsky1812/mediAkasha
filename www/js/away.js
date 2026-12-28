@@ -1,12 +1,12 @@
 // The iPhone soon freezes a page whose app is out of sight, and its sound with it. So the phone has a second player, outside the page.
 // This gives it everything ahead of time: the music as a loop, the bowl, bell and breaths as clips, and a timetable of what comes when.
 import { Music, store } from './sound.js';
-const RATE = 24000, LOOP = 150, SEAM = 8, WARM = 10, nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const RATE = 24000, LONG = 150, SHORT = 30, SEAM = 8, WARM = 10, nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const offline = (secs) => new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, Math.ceil(secs * RATE), RATE);
 const text = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 8190) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8190)); return btoa(s); };
 
 /** A loop without a join you can hear: what follows the end is mixed into the beginning. */
-export async function loop(raga, levels) {
+export async function loop(raga, levels, LOOP = LONG) {
   const c = offline(WARM + LOOP + SEAM), m = new Music(c, { raga, seed: (Date.now() % 1e6) + 1, store }); m.mix(levels, 0.01, 0); m.schedule(WARM + LOOP + SEAM - 2);
   const b = await c.startRendering(), a = WARM * RATE, n = LOOP * RATE, x = SEAM * RATE;
   return [0, 1].map((ch) => { const d = b.getChannelData(ch), o = d.slice(a, a + n); for (let i = 0; i < x; i++) { const u = i / x; o[i] = o[i] * Math.sqrt(u) + d[a + n + i] * Math.sqrt(1 - u); } return o; });
@@ -37,8 +37,10 @@ export class Away {
     const key = music && Object.values(music.levels).some((v) => v > 0) ? `${music.raga}|${JSON.stringify(music.levels)}` : ''; this.phone.plan(plan ? JSON.stringify({ ...plan, bed: key }) : '', at); this.want = plan ? key : null; if (!plan) return;
     const clips = [...new Set(plan.events.map((e) => e.clip).filter(Boolean))].filter((k) => !this.sent.has(k));
     this.id = setTimeout(() => { this.work = this.work.then(async () => {
+      const bed = async (secs) => { if (key && key !== this.bed && this.want === key) { await this.send(key, await loop(music.raga, music.levels, secs), () => this.want !== key); if (this.want === key && secs === LONG) this.bed = key; } };
+      await bed(SHORT);                                                     // a short one first, in case the phone is locked at once
       for (const k of clips) if (!this.sent.has(k)) { await this.send(k, await clip(k)); this.sent.add(k); }
-      if (key && key !== this.bed && this.want === key) { await this.send(key, await loop(music.raga, music.levels), () => this.want !== key); if (this.want === key) this.bed = key; }
+      await bed(LONG);
     }).catch(() => { /* the phone goes on without it */ }); }, 1200);
   }
   async send(key, [l, r], stop = () => false) {

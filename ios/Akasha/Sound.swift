@@ -32,7 +32,7 @@ final class Sound {
 }
 
 /// The phone's own voice, for a line that has no recording.
-final class Voice: NSObject, AVSpeechSynthesizerDelegate {
+final class Voice: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
   private let s = AVSpeechSynthesizer(), speaking: (Bool) -> Void
   init(speaking: @escaping (Bool) -> Void) { self.speaking = speaking; super.init(); s.delegate = self }
   func say(_ t: String) { hush(); let u = AVSpeechUtterance(string: t); u.voice = AVSpeechSynthesisVoice(language: Reminder.say("en-IN", "hi-IN")); u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.82; u.pitchMultiplier = 0.92; s.speak(u) }

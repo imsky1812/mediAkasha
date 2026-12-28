@@ -12,7 +12,7 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
   private var trouble = "", ready = false, restarts = 0
   private var late: DispatchWorkItem?
   private var lit: CGFloat?                    // the person's own brightness, while the screen is dimmed
-  private var dimmed = false, restoring = false
+  private var dimmed = false, restoring = false, more = UIBackgroundTaskIdentifier.invalid
   private(set) lazy var away: Away = Away { [weak self] on in self?.sound.playing(on) }
   private lazy var voice: Voice = Voice { [weak self] on in self?.js("window.onSpeech&&onSpeech(\(on))") }
   private lazy var sound: Sound = Sound(lost: { [weak self] in if self?.away.active == true { self?.away.pause() } else { self?.js("window.onAudioLost&&onAudioLost()") } }, told: { [weak self] what in
@@ -106,9 +106,10 @@ final class MainController: UIViewController, WKNavigationDelegate, WKScriptMess
   /// Out of sight, the phone's own player takes over from the page; back in sight, the page goes on from the same place.
   func outOfSight() {
     guard away.take() else { return }; js("window.onAway&&onAway()"); sound.playing(true)
-    var id = UIBackgroundTaskIdentifier.invalid; id = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(id) }      // time for the page to finish making the music
-    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { UIApplication.shared.endBackgroundTask(id) }
+    finish(); more = UIApplication.shared.beginBackgroundTask { [weak self] in self?.finish() }      // time for the page to finish making the music
+    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in self?.finish() }
   }
+  private func finish() { if more != .invalid { UIApplication.shared.endBackgroundTask(more); more = .invalid } }
   func backInSight() { if let x = away.give() { js("window.onBack&&onBack(\(quote(x)))") } }
 
   /// Follows the text size chosen in the phone's settings, as far as the screens have room.

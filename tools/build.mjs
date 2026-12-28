@@ -14,7 +14,8 @@ const cls = fs.readdirSync(`${out}/classes/app/akasha`).map((f) => `${out}/class
 sh(J('java'), ['-cp', `${bt}/lib/d8.jar`, 'com.android.tools.r8.D8', '--release', '--min-api', '26', '--lib', lib, '--output', `${out}/dex`, ...cls]);
 // jar, not aapt2 -A: on Windows aapt2 stores nested assets as www\js\app.js, and Android then cannot find them.
 const assets = fs.readdirSync(`${out}/assets`, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(out, path.join(f.parentPath, f.name)).split(path.sep).join('/'));
-sh(J('jar'), ['ufM', `${out}/base.apk`, '-C', `${out}/dex`, 'classes.dex', ...assets.flatMap((f) => ['-C', out, f])]);
+fs.writeFileSync(`${out}/files.txt`, assets.map((f) => `-C ${out} "${f}"`).join('\n'));          // a list in a file: the names alone are longer than a Windows command may be
+sh(J('jar'), ['ufM', `${out}/base.apk`, '-C', `${out}/dex`, 'classes.dex', `@${out}/files.txt`]);
 sh(`${bt}/zipalign`, ['-f', '-p', '4', `${out}/base.apk`, `${out}/aligned.apk`]);
 // The signing key lives outside git. Keep it: Android only installs an update signed with the same key.
 const ks = 'android/signing/akasha.p12', pw = 'android/signing/password.txt';

@@ -14,15 +14,15 @@ function shuffle(xs, r) { const a = [...xs]; for (let i = a.length - 1; i > 0; i
 const some = (xs, k, r) => (k >= xs.length ? xs : shuffle(xs.map((_, i) => i), r).slice(0, k).sort((a, b) => a - b).map((i) => xs[i]));   // k of them, still in order
 const talk = (xs) => xs.reduce((s, x) => s + speakTime(x), 0);
 
-/** Every line of a session and when it is said. seed changes what is added; sleep ends it without waking anyone. */
-export function plan(p, minutes, { sleep = !!p.sleep, seed = 0 } = {}) {
-  const total = minutes * 60, r = random(seed), end = (sleep ? SLEEP_RETURNS : RETURNS)[seed % 3], n = p.mid.length, cues = [];
+/** Every line of a session and when it is said. seed changes what is added; sleep ends it without waking anyone; say turns a line into the listener's language, so it is timed as it will be heard. */
+export function plan(p, minutes, { sleep = !!p.sleep, seed = 0, say = (s) => s } = {}) {
+  const total = minutes * 60, r = random(seed), end = (sleep ? SLEEP_RETURNS : RETURNS)[seed % 3].map(say), n = p.mid.length, cues = [];
   let t = 4;
-  for (const text of [...(total >= 300 && p.id !== 'ground' ? [OPENINGS[seed % OPENINGS.length]] : []), ...p.intro]) { cues.push({ t, text, part: 'intro' }); t += speakTime(text) + (total <= 300 ? 3.5 : 5); }
+  for (const text of [...(total >= 300 && p.id !== 'ground' ? [OPENINGS[seed % OPENINGS.length]] : []), ...p.intro].map(say)) { cues.push({ t, text, part: 'intro' }); t += speakTime(text) + (total <= 300 ? 3.5 : 5); }
   const gap = total <= 240 ? 2 : 6, closing = talk(end) + gap * end.length + 4, returnAt = total - closing, room = returnAt - t, midFrom = t;
 
   // How many lines to add to each step: enough to keep the pace, first the step's own, then shared ones.
-  const more = p.mid.map((_, i) => MORE[p.id]?.[i] ?? []), pool = shuffle(POOLS[POOL_OF[p.id]] ?? [], r), flow = FLOW[p.id], add = more.map(() => 0);
+  const more = p.mid.map((_, i) => (MORE[p.id]?.[i] ?? []).map(say)), pool = shuffle((POOLS[POOL_OF[p.id]] ?? []).map(say), r), flow = FLOW[p.id], add = more.map(() => 0);
   let want = flow ? Math.round(room / flow.pace) - n : n * (Math.ceil(room / n / PACE[p.level] - 0.25) - 1), shared = pool.length;
   for (const i of flow?.full ?? []) { const k = Math.min(want, more[i].length); add[i] = Math.max(0, k); want -= add[i]; }
   for (; want > 0; want--) {
@@ -31,7 +31,7 @@ export function plan(p, minutes, { sleep = !!p.sleep, seed = 0 } = {}) {
     if (add[i] >= more[i].length) shared--; add[i]++;
   }
   const all = n + add.reduce((a, b) => a + b, 0); let from = t;
-  p.mid.forEach((text, i) => {
+  p.mid.map(say).forEach((text, i) => {
     const w = flow ? (room * (1 + add[i])) / all : room / n, lead = p.breath && !i ? Math.min(0.45 * w, 2 * (p.breath.in + p.breath.out) + 0.5) : Math.min(0.15 * w, 6);
     const own = some(more[i], add[i], r), lines = [text, ...own, ...pool.splice(0, add[i] - own.length)];
     while (lines.length > 1 && (w - lead - talk(lines)) / lines.length < 7) lines.pop();                    // never crowded
@@ -64,15 +64,15 @@ export function breathAt(t, b) {
 export const REST = { in: 4.5, out: 6 };
 
 /** The breath as something to hear, so eyes can stay closed: one sound for each in and out, and words now and then. */
-export function breathCues(p, pl) {
+export function breathCues(p, pl, say = (s) => s) {
   const b = p.breath; if (!b) return [];
   const out = [], len = b.in + b.out, n = p.mid.length, busy = pl.cues.map((c) => [c.t - 0.4, c.t + 0.35 + speakTime(c.text) + 0.4]); let since = 0;
   for (let k = 0; pl.midFrom + (k + 1) * len <= pl.returnAt; k++) {
     const t0 = pl.midFrom + k * len; if (p.hush?.includes(stepAt(pl, t0, n).i) || p.hush?.includes(stepAt(pl, t0 + len, n).i)) continue;    // a step for listening
-    const free = !busy.some(([a, z]) => a < t0 + b.in + 2.4 && z > t0), say = free && (k < 4 || since >= 5); since = say ? 0 : since + 1;
+    const free = !busy.some(([a, z]) => a < t0 + b.in + 2.4 && z > t0), aloud = free && (k < 4 || since >= 5); since = aloud ? 0 : since + 1;
     for (const inhale of [true, false]) {
       const t = inhale ? t0 : t0 + b.in, side = breathAt(t - pl.midFrom + 0.01, b).side, word = p.words?.[inhale ? 0 : 1] ?? `${inhale ? 'in' : 'out'}${side ?? ''}`;
-      out.push({ t, secs: inhale ? b.in : b.out, inhale, side, word: say ? BREATH_WORDS[word] : null });
+      out.push({ t, secs: inhale ? b.in : b.out, inhale, side, word: aloud ? say(BREATH_WORDS[word]) : null });
     }
   }
   return out;

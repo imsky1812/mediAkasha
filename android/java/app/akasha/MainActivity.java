@@ -16,7 +16,7 @@ import java.util.*;
 
 /** A window around the web app in assets/www, plus the four things a page cannot do: speak, keep playing, dial, go back. */
 public class MainActivity extends Activity {
-  private static final String VERSION = "1.5.0";
+  private static final String VERSION = "1.6.0";
   private static final String HOST = "appassets.androidplatform.net";
   private Web web;
   private TextToSpeech tts;
@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
   private void startVoice() {
     tts = new TextToSpeech(this, ok -> runOnUiThread(() -> {
       if (ok != TextToSpeech.SUCCESS || tts == null) return;
-      if (tts.setLanguage(new Locale("en", "IN")) < TextToSpeech.LANG_AVAILABLE && tts.setLanguage(Locale.US) < TextToSpeech.LANG_AVAILABLE) return;
+      if (tts.setLanguage(new Locale(Reminder.say(this, "en", "hi"), "IN")) < TextToSpeech.LANG_AVAILABLE && tts.setLanguage(Locale.US) < TextToSpeech.LANG_AVAILABLE) return;
       tts.setSpeechRate(0.78f); tts.setPitch(0.92f);
       tts.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
       tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -201,6 +201,7 @@ public class MainActivity extends Activity {
   /** Called from the page. Every method hops to the main thread. */
   private class Bridge {
     @JavascriptInterface public void speak(String t) { runOnUiThread(() -> say(t)); }
+    @JavascriptInterface public void language(String l) { runOnUiThread(() -> { Reminder.language(MainActivity.this, l); if (ttsReady) tts.setLanguage(new Locale(l, "IN")); }); }
     @JavascriptInterface public void ready() { runOnUiThread(() -> { ready = true; clock.removeCallbacks(late); if (report != null) { screen.removeView(report); report = null; } }); }
     @JavascriptInterface public void problem(String m) { runOnUiThread(() -> note(m)); }
     @JavascriptInterface public void hush() { runOnUiThread(() -> { waiting = null; if (ttsReady) tts.stop(); }); }

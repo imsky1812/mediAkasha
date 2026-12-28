@@ -15,6 +15,7 @@ research inside, and vawe for the animation.
 - Nine levels (0 to 8), each with its own view of a statue.
 - Guided sessions with voice, captions, breath pacing, visuals and music. Works offline, no account.
 - The voice is recorded ahead of time by `tools/voice.py` with Kokoro (Apache 2.0, voice `af_heart`), at about 11 letters a second. It plays on the music's clock, so pausing stops both together. The phone's own voice is only a fallback.
+- English and Hindi. `www/js/hi.js` holds the Hindi, keyed by the English; `www/js/lang.js` puts it on the screen and into the sessions, so the pauses follow the Hindi recordings. `tools/voice_hi.py` records them with Chatterbox (Resemble AI, MIT) in the voice of the English teacher, and checks that no word was skipped. The language is asked on the first screen and can be changed under You, Settings. The research report is English only.
 - Chakras, hand mudras, sources, the floating and out-of-body chapters, and the full research to read.
 - A journal of sessions, and a weekly check of sleep, mood, feeling unreal and coping.
 

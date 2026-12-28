@@ -36,12 +36,12 @@ public class SoundService extends Service {
   }
 
   private Notification card(boolean paused) {
-    getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("sound", "Playing now", NotificationManager.IMPORTANCE_LOW));
+    getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("sound", Reminder.say(this, "Playing now", "अभी चल रहा है"), NotificationManager.IMPORTANCE_LOW));
     PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
-    Notification.Builder b = new Notification.Builder(this, "sound").setSmallIcon(R.drawable.note).setContentTitle(title).setContentText(paused ? "Paused" : "Akasha").setContentIntent(open).setOngoing(!paused).setVisibility(Notification.VISIBILITY_PUBLIC);
+    Notification.Builder b = new Notification.Builder(this, "sound").setSmallIcon(R.drawable.note).setContentTitle(title).setContentText(paused ? Reminder.say(this, "Paused", "रुका हुआ") : Reminder.say(this, "Akasha", "आकाश")).setContentIntent(open).setOngoing(!paused).setVisibility(Notification.VISIBILITY_PUBLIC);
     try {
       Notification.MediaStyle style = new Notification.MediaStyle().setMediaSession(media(paused).getSessionToken()).setShowActionsInCompactView(0, 1);
-      b.addAction(paused ? act(R.drawable.play, "Go on", "play", 1) : act(R.drawable.pause, "Pause", "pause", 2)).addAction(act(R.drawable.stop, "Stop", "stop", 3)).setStyle(style);
+      b.addAction(paused ? act(R.drawable.play, Reminder.say(this, "Go on", "आगे बढ़ें"), "play", 1) : act(R.drawable.pause, Reminder.say(this, "Pause", "रोकें"), "pause", 2)).addAction(act(R.drawable.stop, Reminder.say(this, "Stop", "बंद करें"), "stop", 3)).setStyle(style);
     } catch (RuntimeException e) { /* a phone without media controls still plays, with the plain notification */ }
     return b.build();
   }
